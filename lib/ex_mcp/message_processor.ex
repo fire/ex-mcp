@@ -239,6 +239,10 @@ defmodule ExMCP.MessageProcessor do
           end
         end
 
+      {:error, {:already_started, server_pid}} ->
+        # Reuse the existing named server; do NOT stop it after the request.
+        process_with_server_pid(conn, server_pid, server_info)
+
       {:error, reason} ->
         error_response = %{
           "jsonrpc" => "2.0",
@@ -369,10 +373,28 @@ defmodule ExMCP.MessageProcessor do
   defp success_response(result, id) do
     %{
       "jsonrpc" => "2.0",
-      "result" => result,
+      "result" => normalize_keys_for_json(result),
       "id" => id
     }
   end
+
+  # Recursively convert atom keys to strings so Jason can encode handler results
+  # that mix atom and string keys (e.g. %{content: [...], "isError" => false}).
+  defp normalize_keys_for_json(value) when is_map(value) do
+    Enum.reduce(value, %{}, fn
+      {k, v}, acc when is_atom(k) ->
+        Map.put(acc, Atom.to_string(k), normalize_keys_for_json(v))
+
+      {k, v}, acc ->
+        Map.put(acc, k, normalize_keys_for_json(v))
+    end)
+  end
+
+  defp normalize_keys_for_json(value) when is_list(value) do
+    Enum.map(value, &normalize_keys_for_json/1)
+  end
+
+  defp normalize_keys_for_json(value), do: value
 
   defp get_request_id(request) when is_map(request), do: Map.get(request, "id")
   defp get_request_id(_), do: nil

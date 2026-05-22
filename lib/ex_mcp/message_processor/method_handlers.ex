@@ -104,7 +104,13 @@ defmodule ExMCP.MessageProcessor.MethodHandlers do
       {:ok, result} ->
         put_success(conn, wrap_tool_result(result), id)
 
+      {:ok, result, _state} ->
+        put_success(conn, wrap_tool_result(result), id)
+
       {:error, reason} ->
+        put_success(conn, tool_error_result(reason), id)
+
+      {:error, reason, _state} ->
         put_success(conn, tool_error_result(reason), id)
     end
   end
